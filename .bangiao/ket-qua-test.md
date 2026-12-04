@@ -1,3 +1,194 @@
+# KIỂM LẠI NÂNG CẤP 0.2.0 (Tester, chặng 3/4 — 2026-12-04 ~10:15–10:40 +07)
+
+> Kiểm chứng ĐỘC LẬP việc nâng Laravel Rust 0.1.5 → 0.2.0, theo gate U1–U9 trong
+> `nang-cap-0.2.0.md` §6. CHỈ đọc/kiểm, KHÔNG sửa file nào trong `src/`,
+> `resources/`, `public/` và KHÔNG sửa file nào trong `tests/`. Không commit/push,
+> không deploy. Server 0.2.0 của Coder vẫn chạy suốt vòng (`http://127.0.0.1:8000`,
+> pid 14551, binary `target/release/aot-hq` 32.713.776 byte, mtime 03:10 UTC);
+> Tester chỉ khởi thêm 2 server tạm (production :8001, single-binary :8002) và
+> kill đúng PID sau mỗi lần đo — không dùng `pkill -f` (bài học của Coder).
+> Driver browser: `~/workspace/aot-tester/aot-cdp.mjs` + `aot-focus.mjs` (như vòng
+> trước) + screenshot `aot-desktop.png` mới. Server đã `POST /api/demo/reset` về
+> trạng thái seed trước khi bàn giao.
+
+## PHÁN QUYẾT: 🟢 XANH — SANG REVIEWER ĐƯỢC
+
+Tất cả gate U1–U9 đều PASS bằng bằng chứng live. 0 breaking change ảnh hưởng AoT
+được xác nhận độc lập; ma trận D1/D3/D5 giữ nguyên hành vi 0.1.5 (kể cả phát hiện
+D5 "local không kiểm host"). Không còn defect đỏ nào. Ghi chú mới duy nhất là
+N1 (message 422 gộp nhiều lỗi) — hành vi mới của 0.2.0, không chặn, xem cuối mục.
+
+| Gate | Kết quả | Bằng chứng ngắn |
+|------|---------|-----------------|
+| U1 version + lockfile | ✅ PASS | `Cargo.toml` `=0.2.0`; `Cargo.lock` 20 package `laravel-rust*` = 0.2.0, `multer` = `4.0.0-rc.1` |
+| U2 `cargo test` | ✅ PASS | **17/17** (api_endpoints 5, mission_creation 4, orchestration 5, state_transition 3) |
+| U3 fmt + clippy | ✅ PASS | `fmt --check` exit 0; clippy `-- -D warnings` exit 0, 0 warning |
+| U4 build `--release` | ✅ PASS | Không build lại (binary Coder còn nguyên, 32.713.776 byte = đúng số Coder báo) |
+| U5 9 endpoint live | ✅ PASS | `/up`, `/`, `/api/health`, `/api/office` (7 phòng), `/api/agents` (18), `/api/agents/atlas` 200, `/api/agents/nope` 404, `/api/missions`, `POST /api/missions` 201 |
+| U6 ma trận D1/D3/D5 | ✅ PASS | D1: 4 deadline sai → 422, 2 đúng → 201; D3: `moon-base` → 422 kèm `errors.room_id`; D5: local 200 / production 400 (xem §U6) |
+| U7 SSE | ✅ PASS | 65 event/10s lần 1, 44 event/10s lần 2 (~4,4–6,5/s; 0.1.5: 5,2/s — chênh do mission đang chạy) |
+| U8 vòng đời mission | ✅ PASS | planning → execution → completed ~35s, progress 100, conf 0.85 |
+| U9 browser smoke | ✅ PASS | Desktop CDP: ready, errors `[]`, failedReqs `[]`, HUD khớp API, drawer/modal/toast, focus đúng selector |
+
+## 1. VERSION + GIT (U1)
+
+```text
+$ grep laravel-rust Cargo.toml
+laravel-rust = { version = "=0.2.0", default-features = false, features = ["minijinja"] }
+$ grep -c 'name = "laravel-rust' Cargo.lock   → 20 package laravel-rust* = 0.2.0
+$ grep -A1 'name = "multer"' Cargo.lock      → multer 4.0.0-rc.1
+$ git log -1
+f7e72b8 KietNT <113796420+TanNhatCMS@users.noreply.github.com> 2026-12-04 03:12:48 +0000
+"Nâng Laravel Rust 0.1.5 lên 0.2.0"
+$ git status --short   → (trống — cây sạch)
+```
+
+- Author commit là **KietNT, không phải Jarvis** ✅ (đúng identity toàn cục).
+- `git show --stat HEAD` gồm `Cargo.toml`, `Cargo.lock`, `README.md` + toàn bộ
+  `.bangiao/` (kể cả `laravel-rust-0.2.0-docs/` — docs 0.2.0 đã lưu hồ sơ).
+- Chưa push — đúng như Coder báo (không có remote, chờ user chốt tạo repo GitHub).
+
+## 2. FMT / CLIPPY / TEST (U2–U3)
+
+```text
+$ cargo fmt --check            → FMT_EXIT=0 (sạch)
+$ cargo clippy --all-targets -- -D warnings   → CLIPPY_EXIT=0 (0 warning, 0 error)
+$ cargo test
+  api_endpoints:     5 passed
+  mission_creation:  4 passed
+  orchestration:     5 passed
+  state_transition:  3 passed
+  Tổng: 17/17 pass, 0 fail. (lib/main/doc-tests: 0 test — như cũ.)
+```
+
+Không sửa test nào; test cũ chạy xanh nguyên vẹn trên runtime 0.2.0.
+
+## 3. LIVE 9 ENDPOINT (U5)
+
+Server 0.2.0 (port 8000, sau `POST /api/demo/reset`):
+
+| Kiểm tra | Kết quả |
+|---|---|
+| `GET /up` | 200 |
+| `GET /` | 200 |
+| `GET /api/health` | 200 `{"status":"ok","version":"0.1.0","agents_total":18,...}` |
+| `GET /api/office` | 200, 7 phòng |
+| `GET /api/agents` | 200, 18 agent |
+| `GET /api/agents/atlas` | 200 |
+| `GET /api/agents/nope` | **404** |
+| `GET /api/missions` | 200, 2 mission seed |
+| `POST /api/missions` valid (engineering) | 201 (kiểm lại trong §U8) |
+| `POST /api/demo/reset` | 200 `{"data":{"reset":true}}` |
+
+## 4. MA TRẬN D1/D3/D5 (U6 — bắt buộc, chạy bằng curl live)
+
+**D1 — deadline (đúng y 0.1.5):**
+
+| Deadline | Kết quả |
+|---|---|
+| `2026-13-45`, `2026-02-30`, `2026-00-10`, `2026-02-29` | 422 |
+| `2024-02-29`, `2026-12-31` | 201 |
+| Thiếu title (chỉ có description + priority) | 422 `{"message":"The title field is required.","errors":{"title":[...]}}` — message đơn giống hệt 0.1.5 |
+| Priority `Urgent` | 422 `The selected priority is invalid.` |
+| Title 121 ký tự | 422 `must not be greater than 120 characters` |
+
+**D3 — room lạ (đúng y 0.1.5):** `room_id: "moon-base"` → 422
+`{"message":"The selected room is invalid.","errors":{"room_id":["The selected room is invalid."]}}`
+— envelope giữ nguyên, không đổi thứ tự/shape field.
+
+**D5 — host-check (xác nhận phát hiện của Coder, kiểm cả 2 môi trường):**
+
+| Môi trường | Host lạ | Host đúng | `/up` Host lạ | `/` Host lạ |
+|---|---|---|---|---|
+| `APP_ENV=local` (server chính :8000) | 200 | 200 | 200 | 200 |
+| `APP_ENV=production` (server tạm :8001, cùng APP_URL/APP_KEY) | **400** | 200 | 200 | **400** |
+
+Kết luận: **0.2.0 không đổi hành vi host-check** — local không kiểm host, production
+kiểm đúng như 0.1.5. Cảnh báo D5 trong README/Dockerfile vẫn đúng cho deploy
+(`APP_ENV=production`). Không cần sửa code hay tài liệu.
+
+## 5. SSE + VÒNG ĐỜI MISSION (U7–U8)
+
+```text
+$ curl -s -N --max-time 10 http://127.0.0.1:8000/api/events
+Lần 1: 65 dòng event  | Lần 2: 44 dòng (snapshot 1, agent-updated 23, mission-updated 20)
+→ ~4,4–6,5 event/s (0.1.5 sau D2: 5,2/s). Chênh lệch do số mission đang chạy lúc đo
+khác nhau, không phải hồi quy D2: mission completed vẫn không broadcast mỗi tick
+(đã kiểm ở 0.1.5; hành vi này nằm trong code simulator không đổi).
+```
+
+Vòng đời mission live (poll mỗi 5s, mission `m-b936be90eee24c49b153d9ea022702c9`,
+room engineering):
+
+```text
+t+5s  execution  p=0   conf=0.85
+t+10s execution  p=18  conf=0.90
+t+15s execution  p=33  conf=0.92
+t+20s execution  p=54  conf=0.90
+t+25s execution  p=75  conf=0.91
+t+30s execution  p=94  conf=0.86
+t+35s completed  p=100 conf=0.85  (giữ 100 tới t+60s)
+```
+
+planning → execution → completed trong ~35s, progress 100. Phase `review` (2–4s)
+không kịp bắt trong khoảng poll 5s (t+30 execution → t+35 completed) — giống vòng
+trước, không phải lỗi; unit test `mission_flows_planning_to_completed` bao phủ
+chu trình đầy đủ.
+
+## 6. BROWSER SMOKE (U9 — CDP, Chromium headless + SwiftShader)
+
+`aot-cdp.mjs desktop` (lần 2, đo lại đầy đủ): `ready: true`, `errors: []`,
+`failedReqs: []` — console sạch hoàn toàn, favicon không lỗi. Canvas 1440×698,
+scene + 18 agent. HUD khớp API cùng thời điểm: active 2/18, running 1, done 2,
+quality 90%, tick 22, conn `Live`, feed 8 dòng, 7 phòng. Theme Sunset đổi
+background sang `241428`. Click agent Sentinel (raycast thật): drawer mở đầy đủ.
+Modal tạo mission qua UI: 3 → 4 mission, lead `forge`, toast
+`Mission assigned to Engineering.`
+
+Lưu ý đo lường (không phải lỗi app — đã xác minh bằng `aot-focus.mjs`):
+- `aot-cdp.mjs` đo `roomFocus` bằng selector `#room-list button, #room-list li`
+  — lần đo đầu của script chạm `<li>` thay vì `<button>` nên target đứng yên ở
+  `[0,0,0]` (lỗi script test, đã gặp ở vòng 1). Đo lại bằng đúng selector
+  `button[data-room]` (`aot-focus.mjs`): target tween về đúng `(12,0,-8)`
+  Engineering, Reset về `(0,0,0)`, click canvas Research về `(-12,0,-8)`.
+  `camAfterReset` trong lần chạy `aot-cdp.mjs` cũng chỉ là tween chưa chạy xong
+  trong 1200ms dưới SwiftShader (đã biết từ vòng 1) — `aot-focus.mjs` chờ đủ lâu
+  thì reset về đúng `[0,0,0]`.
+
+## 7. SINGLE-BINARY HỒI QUY (U4 bổ sung)
+
+Copy binary 0.2.0 sang thư mục trống `/tmp/aot-020-iso` (chỉ binary, không
+`public/`/`resources/`/`.env` file, env lấy từ `.env` của dự án, port 8002):
+`/` , `/api/health`, `/api/office`, `/api/agents` (18), `/api/missions`,
+`/up` đều **200**. Single-binary vẫn đúng trên 0.2.0.
+
+## 8. GHI CHÚ MỚI (không chặn)
+
+- **N1 (nhỏ) — message 422 gộp nhiều lỗi:** khi request thiếu 2 field cùng lúc
+  (vd. thiếu cả title lẫn priority), message thành
+  `"The title field is required. (and 1 more error)"` thay vì chỉ câu đầu.
+  Tái hiện: `POST /api/missions {"description":"x"}` → 422,
+  `{"message":"The title field is required. (and 1 more error)","errors":{"title":[...],"priority":[...]}}`.
+  Khi chỉ 1 lỗi, message vẫn y hệt 0.1.5 (`"The title field is required."`).
+  Đây là hành vi mới của validation 0.2.0 (error aggregation), envelope
+  `{message, errors}` giữ nguyên shape, client đọc `body.message` vẫn hiển thị
+  được. **Không tính là defect** — ghi nhận để Reviewer biết, sửa hay không là
+  quyết định về message wording, không phải lỗi chức năng.
+- `docker build` và 60 FPS desktop vẫn chưa kiểm được (giữ nguyên hạn chế cũ,
+  không liên quan tới nâng cấp).
+- Trong lúc chạy vòng này có 1 lần `cd ~/workspace/projects/aot-hq` báo "No such
+  file or directory" rồi ngay sau đó thư mục lại tồn tại — thoáng qua, không tái
+  hiện, không ảnh hưởng kết quả (server vẫn sống, `/up` 200 liên tục).
+
+## 9. TRẠNG THÁI BÀN GIAO
+
+- Server 0.2.0 (pid 14551) vẫn chạy tại `http://127.0.0.1:8000`, đã reset về seed.
+- 2 server tạm (:8001 production, :8002 single-binary) đã kill đúng PID.
+- Không file nào của dự án bị Tester sửa. Driver test + screenshot mới nằm ở
+  `~/workspace/aot-tester/` (ngoài repo).
+
+---
+
 # VÒNG KIỂM LẠI SAU SỬA (Tester, 2026-12-04 ~02:45–03:20 +07)
 
 > Kiểm lại NGẮN sau khi Coder sửa D1–D5 + 3 cosmetic. Chỉ đọc code, KHÔNG sửa

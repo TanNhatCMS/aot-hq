@@ -260,7 +260,7 @@ ngắn G3 + G9 (và G6/G7 nếu muốn soi favicon + mobile fit).
 
 - `Cargo.toml`: 1 dòng duy nhất — `laravel-rust = "=0.1.5"` → `"=0.2.0"`, giữ
   `default-features = false, features = ["minijinja"]`. Không thêm/bớt dep.
-- `Cargo.lock`: `laravel-rust` + toàn bộ `laravel-rust-*` (25 package) → `0.2.0`;
+- `Cargo.lock`: `laravel-rust` + toàn bộ `laravel-rust-*` (20 package) → `0.2.0`;
   `multer` `3.1.0` → `4.0.0-rc.1` (facade 0.2.0 pin). Không dep nào khác nhảy
   version bất thường (output `cargo update` chỉ liệt kê các package `laravel-rust-*`
   + `multer`).

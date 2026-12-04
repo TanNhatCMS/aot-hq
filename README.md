@@ -126,7 +126,10 @@ breaks the whole app, not just one feature (verified live, see D5):
 - `APP_URL` must match the Host clients actually use. Missing, or still
   `http://127.0.0.1:8000` while the app sits behind a public domain, →
   **HTTP 400 on every route except `/up`** (the framework validates the
-  request Host against it). Deploy value: the public URL, e.g.
+  request Host against it). This check only applies when
+  `APP_ENV=production`; in `local`/`testing` the framework does not check
+  the Host, so a foreign Host returns 200 locally — that is expected, not
+  a broken check. Deploy value: the public URL, e.g.
   `https://example.com`.
 - `APP_KEY` must be present and complete for web pages to render.
   Generate one with `cargo run -- key:generate` and copy the **full**
