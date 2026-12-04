@@ -1,0 +1,27 @@
+services:
+  aot-hq:
+    build: .
+    image: aot-hq:latest
+    container_name: aot-hq
+    env_file:
+      - .env
+    environment:
+      SERVER_HOST: "0.0.0.0"
+      SERVER_PORT: "8000"
+      # REQUIRED (fail fast with a clear message if missing): the framework
+      # 400s every route except /up when APP_URL does not match the request
+      # Host, and web pages 500 without a full APP_KEY. Set both in .env
+      # (APP_URL = the public URL, e.g. https://example.com; APP_KEY =
+      # the FULL value from `cargo run -- key:generate`, including the
+      # `base64:` prefix and any trailing `=` padding).
+      APP_URL: "${APP_URL:?APP_URL is required — set it in .env to the public URL}"
+      APP_KEY: "${APP_KEY:?APP_KEY is required — generate one with: cargo run -- key:generate}"
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/up"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s

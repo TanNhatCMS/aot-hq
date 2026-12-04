@@ -1,0 +1,6 @@
+/target
+.env
+node_modules/
+three-pack/
+*.log
+.DS_Store

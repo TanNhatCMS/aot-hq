@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ app_name }} — Autonomous Agent Headquarters</title>
+<meta name="description" content="One goal. An entire AI workforce. Watch autonomous agents plan, build and verify — live.">
+<link rel="icon" href="/vendor/favicon/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/vendor/css/app.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "/vendor/three/three.module.min.js",
+    "three/addons/": "/vendor/three/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="loading" role="status" aria-live="polite">
+  <div class="load-card">
+    <div class="load-logo">AoT</div>
+    <div class="load-title">Agent of Things</div>
+    <div class="load-sub">Autonomous Agent Headquarters</div>
+    <div class="load-bar"><div id="load-fill"></div></div>
+    <div id="load-step" class="load-step">Starting up…</div>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header id="topbar">
+    <div class="brand">
+      <span class="brand-mark">AoT</span>
+      <span class="brand-text">
+        <strong>Agent of Things</strong>
+        <em>Autonomous Agent Headquarters</em>
+      </span>
+    </div>
+    <p class="hero-line">One goal. An entire AI workforce.</p>
+    <div class="top-actions">
+      <span id="conn" class="conn" data-state="connecting"><span class="conn-dot"></span><span id="conn-text">Connecting…</span></span>
+      <div class="theme-switch" role="group" aria-label="Lighting">
+        <button data-theme="day" type="button">Day</button>
+        <button data-theme="sunset" type="button">Sunset</button>
+        <button data-theme="night" type="button" class="active">Night</button>
+      </div>
+      <button id="btn-reset-cam" type="button" class="btn ghost">Reset view</button>
+      <button id="btn-reset-demo" type="button" class="btn ghost">Reset demo</button>
+      <button id="btn-mission" type="button" class="btn primary">Assign mission</button>
+    </div>
+  </header>
+
+  <main id="stage">
+    <div id="scene-wrap">
+      <canvas id="scene" aria-label="3D headquarters — drag to orbit, scroll to zoom, click a room or an agent"></canvas>
+      <div id="map2d" hidden aria-label="2D tactical map"></div>
+      <div id="scene-hint">Drag to orbit · Scroll to zoom · Click a room to focus · Click an agent for detail</div>
+    </div>
+
+    <aside id="hud-left" class="panel">
+      <h2>Headquarters</h2>
+      <dl class="stats">
+        <div><dt>Agents active</dt><dd><span id="stat-agents-active">–</span><small id="stat-agents-total">/ –</small></dd></div>
+        <div><dt>Missions running</dt><dd id="stat-missions-running">–</dd></div>
+        <div><dt>Missions completed</dt><dd id="stat-missions-done">–</dd></div>
+        <div><dt>Average quality</dt><dd id="stat-quality">–</dd></div>
+        <div><dt>Engine tick</dt><dd id="stat-tick">–</dd></div>
+        <div><dt>Latency</dt><dd id="stat-latency">–</dd></div>
+      </dl>
+      <h3>Rooms</h3>
+      <ul id="room-list" class="room-list"></ul>
+    </aside>
+
+    <aside id="hud-right" class="panel">
+      <h2>Live activity</h2>
+      <ol id="feed" class="feed"></ol>
+    </aside>
+
+    <section id="drawer" class="drawer" hidden aria-label="Agent detail">
+      <button id="drawer-close" type="button" aria-label="Close">×</button>
+      <div id="drawer-body"></div>
+    </section>
+  </main>
+
+  <div id="modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <h2 id="modal-title">Assign a mission</h2>
+      <p class="modal-sub">Give the goal. AoT plans, coordinates and verifies.</p>
+      <form id="mission-form">
+        <label> Mission title
+          <input name="title" type="text" required maxlength="120" placeholder="e.g. Research the new market segment">
+        </label>
+        <label> Goal
+          <textarea name="description" required maxlength="2000" rows="3" placeholder="What should the team achieve?"></textarea>
+        </label>
+        <div class="form-row">
+          <label> Priority
+            <select name="priority">
+              <option>Low</option>
+              <option selected>Normal</option>
+              <option>High</option>
+              <option>Critical</option>
+            </select>
+          </label>
+          <label> Deadline
+            <input name="deadline" type="date">
+          </label>
+        </div>
+        <label> Department
+          <select name="room_id" id="mission-room">
+            <option value="">Auto Orchestrate — let Atlas decide</option>
+          </select>
+        </label>
+        <p id="form-error" class="form-error" hidden></p>
+        <div class="form-actions">
+          <button type="button" class="btn ghost" id="modal-cancel">Cancel</button>
+          <button type="submit" class="btn primary">Assign mission</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+</div>
+
+<script type="module" src="/vendor/js/main.js"></script>
+</body>
+</html>

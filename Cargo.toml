@@ -1,0 +1,32 @@
+[package]
+name = "aot-hq"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+# Keep `app` as the library name when renaming the package (Laravel Rust convention).
+[lib]
+name = "app"
+
+[[bin]]
+name = "aot-hq"
+path = "src/main.rs"
+
+[dependencies]
+# No database-*, redis, sqs or inertia features: in-memory demo, Vanilla JS frontend.
+laravel-rust = { version = "=0.2.0", default-features = false, features = ["minijinja"] }
+mimalloc = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["full"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+tracing = "0.1"
+uuid = { version = "1", features = ["v4"] }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
