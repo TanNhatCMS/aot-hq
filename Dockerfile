@@ -2,7 +2,7 @@
 # Multi-stage build: compile the single binary, then ship it alone.
 # Views + public assets are embedded in the binary (laravel::embed!), so the
 # runtime image needs no source tree beside the binary.
-FROM rust:1.99-bookworm AS builder
+FROM rust:1.100-bookworm AS builder
 WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
 # Pre-fetch dependencies before copying sources (better layer caching).
