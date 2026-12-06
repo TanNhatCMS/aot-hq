@@ -1,0 +1,9 @@
+# Build outputs, VCS metadata and local secrets stay out of the image layers
+# (Dockerfile does `COPY . .`; a key in .env must never travel with an image).
+.git
+.env
+/target
+node_modules
+three-pack
+*.log
+.DS_Store

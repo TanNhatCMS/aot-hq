@@ -16,6 +16,9 @@ pub fn configure() -> ApplicationBuilder {
                 .health("/up")
                 // Static assets embedded in the binary, served under /vendor/<ns>/.
                 .assets("three", laravel::embed!("public/vendor/three"))
+                .assets("fonts", laravel::embed!("public/vendor/fonts"))
+                // Kenney Furniture Kit (CC0) GLBs, loaded by the 3D office.
+                .assets("models", laravel::embed!("public/vendor/models"))
                 .assets("css", laravel::embed!("public/css"))
                 .assets("js", laravel::embed!("public/js"))
                 .assets("favicon", laravel::embed!("public/favicon"));

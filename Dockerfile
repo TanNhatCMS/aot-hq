@@ -9,7 +9,11 @@ COPY Cargo.toml Cargo.lock ./
 RUN mkdir -p src && echo 'fn main() {}' > src/main.rs && echo '' > src/lib.rs \
     && cargo build --release 2>/dev/null || true
 COPY . .
-RUN cargo build --release
+# The dummy build above left `aot-hq`/`app` artifacts cargo still deems fresh:
+# it only recompiles a source whose mtime is newer than the artifact, and COPY
+# keeps the checkout's (older) mtimes. Touch the sources so the real crates are
+# rebuilt instead of shipping the `fn main() {}` stub.
+RUN find src -name '*.rs' -exec touch {} + && cargo build --release
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends wget ca-certificates \
