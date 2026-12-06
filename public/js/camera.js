@@ -1,155 +1,262 @@
-// Camera: OrbitControls, smooth focus tweens, Day/Sunset/Night lighting.
+// Camera: a narrow-lens (22°) orbit rig around the floor. Everything is a
+// desired azimuth / polar / distance / target that eases toward the real
+// values each frame, so presets, drags, pans and the wheel all feel alike.
 import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { PLAN_W, PLAN_H, toX, toZ } from "./office/plan.js";
 
-const THEMES = {
-  day: {
-    bg: 0x1b2a45,
-    fog: 0x1b2a45,
-    hemiSky: 0xbfd9ff,
-    hemiGround: 0x334155,
-    hemi: 0.95,
-    sunColor: 0xfff3d6,
-    sun: 1.7,
-    sunPos: [18, 30, 12],
-  },
-  sunset: {
-    bg: 0x241428,
-    fog: 0x241428,
-    hemiSky: 0xffb37a,
-    hemiGround: 0x3b2a4a,
-    hemi: 0.6,
-    sunColor: 0xff9e57,
-    sun: 1.25,
-    sunPos: [-22, 12, 18],
-  },
-  night: {
-    bg: 0x070b14,
-    fog: 0x070b14,
-    hemiSky: 0x3b82f6,
-    hemiGround: 0x0f172a,
-    hemi: 0.45,
-    sunColor: 0x9db8ff,
-    sun: 0.85,
-    sunPos: [14, 26, -10],
-  },
+export const FOV = 22;
+const TAN_HALF = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+const HOME = { azimuth: 0.72, polar: 0.96 };
+const MIN_DISTANCE = 380;
+const MAX_DISTANCE = 6800;
+const POLAR_RANGE = [0.24, 1.35]; // almost top-down … almost eye level
+const clamp = THREE.MathUtils.clamp;
+
+/** Distance from which the whole 1000 × 650 sheet fits the frame. */
+function overview(aspect, compact) {
+  const fit = clamp(aspect || 1.4, 0.38, 3);
+  const wide = TAN_HALF * fit;
+  const cos = Math.abs(Math.cos(HOME.azimuth));
+  const sin = Math.abs(Math.sin(HOME.azimuth));
+  const across = (PLAN_W * cos + PLAN_H * sin) * (compact ? 0.98 : 0.99);
+  const deep = ((PLAN_W * sin + PLAN_H * cos) * Math.cos(HOME.polar) + 112) * (compact ? 0.95 : 0.99);
+  return {
+    azimuth: HOME.azimuth,
+    polar: HOME.polar,
+    distance: clamp(Math.max((across * 0.5) / wide, (deep * 0.5) / TAN_HALF), 1100, 6200),
+    target: new THREE.Vector3(0, compact ? 20 : 14, compact ? -6 : 4),
+  };
+}
+
+const PRESETS = {
+  overview: (aspect, compact) => overview(aspect, compact),
+  ceo: (aspect) => ({
+    azimuth: 0.45,
+    polar: 0.94,
+    distance: clamp(aspect, 0.38, 3) < 1.1 ? 760 : 620,
+    target: new THREE.Vector3(0, 32, -230),
+  }),
+  boardroom: (aspect) => ({
+    azimuth: 0.68,
+    polar: 0.95,
+    distance: clamp(aspect, 0.38, 3) < 1.1 ? 820 : 680,
+    target: new THREE.Vector3(0, 32, -25),
+  }),
+  follow: (aspect, _compact, focus) => ({
+    azimuth: 0.52,
+    polar: 0.92,
+    distance: clamp(aspect, 0.38, 3) < 1.1 ? 720 : 620,
+    target: focus ? focus.clone().setY(28) : new THREE.Vector3(0, 32, -120),
+    follow: true,
+  }),
+  orbit: (aspect, compact) => ({ ...overview(aspect, compact), spin: true }),
 };
 
-export class CameraRig {
-  constructor(canvas, scene, { reducedMotion, lowPower }) {
-    this.scene = scene;
+export class OrbitCamera {
+  constructor(canvas, { onInteract, reducedMotion = false } = {}) {
+    this.canvas = canvas;
+    this.onInteract = onInteract ?? null;
     this.reducedMotion = reducedMotion;
-    this.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
-    // Base framing fits a wide desktop view; narrow (portrait/mobile)
-    // viewports shrink the horizontal field of view, so home/focus
-    // distances scale up — otherwise the right edge of the office is
-    // cropped at 390px (cosmetic, Tester G7).
-    this.baseHomePos = new THREE.Vector3(26, 24, 33);
-    this.homePos = this.baseHomePos.clone();
-    this.homeTarget = new THREE.Vector3(0, 0, 0);
-    this.camera.position.copy(this.homePos);
-
-    this.controls = new OrbitControls(this.camera, canvas);
-    this.controls.target.copy(this.homeTarget);
-    this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.08;
-    this.controls.maxPolarAngle = Math.PI * 0.46;
-    this.controls.minDistance = 8;
-    this.controls.maxDistance = 70;
-
-    this.hemi = new THREE.HemisphereLight(0x3b82f6, 0x0f172a, 0.45);
-    scene.add(this.hemi);
-    this.sun = new THREE.DirectionalLight(0x9db8ff, 0.85);
-    this.sun.position.set(14, 26, -10);
-    this.sun.castShadow = !lowPower;
-    this.sun.shadow.mapSize.set(1024, 1024);
-    this.sun.shadow.camera.left = -26;
-    this.sun.shadow.camera.right = 26;
-    this.sun.shadow.camera.top = 26;
-    this.sun.shadow.camera.bottom = -26;
-    scene.add(this.sun);
-    scene.add(new THREE.AmbientLight(0x223044, 0.5));
-
-    this.tween = null;
-    this.setTheme("night");
+    this.camera = new THREE.PerspectiveCamera(FOV, 1.6, 15, 14000);
+    this.aspect = 1.6;
+    this.compact = false;
+    this.preset = "overview";
+    this.spinning = false;
+    this.following = false;
+    this.follow = null; // () => Vector3 | null while a preset follows an agent
+    this.view = {
+      azimuth: HOME.azimuth,
+      polar: HOME.polar,
+      distance: 2000,
+      target: new THREE.Vector3(),
+      desiredAzimuth: HOME.azimuth,
+      desiredPolar: HOME.polar,
+      desiredDistance: 2000,
+      desiredTarget: new THREE.Vector3(),
+    };
+    this._framed = false; // has the overview been laid out at least once
+    this._drag = null;
+    this._pointers = new Map();
+    this._pinch = 0;
+    this._listeners = new AbortController();
+    this._bind();
   }
 
-  /** Distance multiplier so the whole office fits narrow viewports. */
-  fitScale() {
-    const a = this.camera.aspect || 1;
-    if (a >= 1.2) return 1;
-    if (a >= 1) return 1.1;
-    return Math.min(2.0, 1.25 / a);
+  /** `focus` is the point a "follow" preset keeps centred. */
+  go(preset, focus = null) {
+    const spec = PRESETS[preset] ?? PRESETS.overview;
+    const p = spec(this.aspect, this.compact, focus);
+    const v = this.view;
+    v.desiredAzimuth = p.azimuth;
+    v.desiredPolar = p.polar;
+    v.desiredDistance = p.distance;
+    v.desiredTarget.copy(p.target);
+    this.preset = preset;
+    this.spinning = Boolean(p.spin);
+    this.following = Boolean(p.follow);
+    if (this.reducedMotion) {
+      v.azimuth = p.azimuth;
+      v.polar = p.polar;
+      v.distance = p.distance;
+      v.target.copy(p.target);
+    }
+  }
+
+  /** Distance for framing one bay (plan rectangle) from the current angle. */
+  focusBay(bay) {
+    const v = this.view;
+    const fit = TAN_HALF * clamp(this.aspect, 0.55, 2.2);
+    const span = Math.max(bay.width, bay.height) * 1.48;
+    v.desiredTarget.set(toX(bay.x + bay.width / 2), 28, toZ(bay.y + bay.height / 2));
+    v.desiredDistance = clamp(Math.max((span * 0.5) / fit, (span * 0.44) / TAN_HALF), 680, 2450);
+    this.preset = "bay";
+    this.spinning = false;
+    this.following = false;
+  }
+
+  /** Frame one agent close up, keeping the viewing angle. */
+  focusPoint(x, y) {
+    const v = this.view;
+    v.desiredTarget.set(x, 28, y);
+    v.desiredDistance = clamp(v.desiredDistance, 680, 900);
+    this.preset = "point";
   }
 
   resize(w, h) {
-    this.camera.aspect = w / h;
+    const first = !this._framed;
+    this.aspect = w / Math.max(1, h);
+    this.compact = window.innerWidth < 768; // a phone, not just a narrow canvas
+    this.camera.aspect = this.aspect;
     this.camera.updateProjectionMatrix();
-    const oldHome = this.homePos.clone();
-    this.homePos.copy(this.baseHomePos).multiplyScalar(this.fitScale());
-    // Still sitting at the (old) home framing — e.g. first layout after the
-    // app unhides — so follow the new home instead of keeping a cropped view.
-    // Once the user has orbited away, resizes never yank the camera.
-    if (this.camera.position.distanceTo(oldHome) < 0.01) {
-      this.camera.position.copy(this.homePos);
+    // The overview is what depends on the frame size; re-fit it. The first
+    // time around the camera snaps, afterwards only distance and target move.
+    if (this.preset === "overview" || this.preset === "orbit" || first) {
+      const p = overview(this.aspect, this.compact);
+      const v = this.view;
+      v.desiredDistance = p.distance;
+      v.desiredTarget.copy(p.target);
+      if (first) {
+        v.azimuth = v.desiredAzimuth = p.azimuth;
+        v.polar = v.desiredPolar = p.polar;
+        v.distance = p.distance;
+        v.target.copy(p.target);
+        this._framed = true;
+      }
     }
   }
 
-  reset() {
-    this.flyTo(this.homePos, this.homeTarget);
+  /** Dolly by a factor (below 1 zooms in). */
+  zoomBy(factor) {
+    const v = this.view;
+    v.desiredDistance = clamp(v.desiredDistance * factor, MIN_DISTANCE, MAX_DISTANCE);
   }
 
-  focusRoom(room) {
-    const target = new THREE.Vector3(room.x, 0, room.z);
-    const dist = (Math.max(room.width, room.depth) * 1.5 + 6) * this.fitScale();
-    const pos = new THREE.Vector3(room.x + dist * 0.55, dist * 0.75, room.z + dist * 0.62);
-    this.flyTo(pos, target);
-  }
-
-  focusPoint(x, z) {
-    const s = this.fitScale();
-    const target = new THREE.Vector3(x, 0, z);
-    const pos = new THREE.Vector3(x + 9 * s, 10 * s, z + 11 * s);
-    this.flyTo(pos, target);
-  }
-
-  flyTo(pos, target) {
-    if (this.reducedMotion) {
-      this.camera.position.copy(pos);
-      this.controls.target.copy(target);
-      this.controls.update();
-      return;
-    }
-    this.tween = {
-      fromPos: this.camera.position.clone(),
-      toPos: pos.clone(),
-      fromTarget: this.controls.target.clone(),
-      toTarget: target.clone(),
-      t: 0,
-    };
-  }
-
-  setTheme(name) {
-    const t = THEMES[name] ?? THEMES.night;
-    this.scene.background = new THREE.Color(t.bg);
-    this.scene.fog = new THREE.Fog(t.fog, 55, 110);
-    this.hemi.color.setHex(t.hemiSky);
-    this.hemi.groundColor.setHex(t.hemiGround);
-    this.hemi.intensity = t.hemi;
-    this.sun.color.setHex(t.sunColor);
-    this.sun.intensity = t.sun;
-    this.sun.position.set(...t.sunPos);
+  /** A getter for the point to track while in follow mode. */
+  setFollow(getter) {
+    this.follow = getter;
+    this.following = Boolean(getter);
   }
 
   update(dt) {
-    if (this.tween) {
-      const tw = this.tween;
-      tw.t += dt / 0.9;
-      const k = tw.t >= 1 ? 1 : 1 - Math.pow(1 - tw.t, 3);
-      this.camera.position.lerpVectors(tw.fromPos, tw.toPos, k);
-      this.controls.target.lerpVectors(tw.fromTarget, tw.toTarget, k);
-      if (tw.t >= 1) this.tween = null;
+    const v = this.view;
+    if (this.spinning) v.desiredAzimuth += dt * 0.22;
+    if (this.following && this.follow) {
+      const p = this.follow();
+      if (p) v.desiredTarget.set(p.x, 28, p.z);
     }
-    this.controls.update();
+    const k = this.reducedMotion ? 1 : 1 - Math.exp(-9.5 * dt);
+    v.azimuth += (v.desiredAzimuth - v.azimuth) * k;
+    v.polar += (v.desiredPolar - v.polar) * k;
+    v.distance += (v.desiredDistance - v.distance) * k;
+    v.target.lerp(v.desiredTarget, k);
+    const tilt = Math.sin(v.polar);
+    this.camera.position.set(
+      v.target.x + v.distance * tilt * Math.sin(v.azimuth),
+      v.target.y + v.distance * Math.cos(v.polar),
+      v.target.z + v.distance * tilt * Math.cos(v.azimuth),
+    );
+    this.camera.lookAt(v.target);
+  }
+
+  _bind() {
+    const el = this.canvas;
+    const on = (type, fn, options) =>
+      el.addEventListener(type, fn, { ...options, signal: this._listeners.signal });
+    on("contextmenu", (e) => e.preventDefault());
+    on("pointerdown", (e) => {
+      el.setPointerCapture?.(e.pointerId);
+      this._pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this._pointers.size === 2) {
+        const [a, b] = [...this._pointers.values()];
+        this._pinch = Math.hypot(a.x - b.x, a.y - b.y);
+        this._drag = null;
+        return;
+      }
+      this._drag = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        startX: e.clientX,
+        startY: e.clientY,
+        pan: e.button === 2 || e.shiftKey,
+        moved: false,
+      };
+    });
+    on("pointermove", (e) => {
+      const tracked = this._pointers.get(e.pointerId);
+      if (!tracked) return;
+      tracked.x = e.clientX;
+      tracked.y = e.clientY;
+      if (this._pointers.size === 2) {
+        const [a, b] = [...this._pointers.values()];
+        const span = Math.hypot(a.x - b.x, a.y - b.y);
+        if (this._pinch > 0) this.zoomBy(this._pinch / Math.max(1, span));
+        this._pinch = span;
+        return;
+      }
+      const drag = this._drag;
+      if (!drag || drag.id !== e.pointerId) return;
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 4) {
+        drag.moved = true;
+        this.onInteract?.();
+        el.style.cursor = "grabbing";
+      }
+      if (!drag.moved) return;
+      const v = this.view;
+      if (drag.pan) {
+        // Drag the sheet: right and toward the viewer, in screen terms.
+        const scale = v.desiredDistance * 72e-5;
+        const sin = Math.sin(v.desiredAzimuth);
+        const cos = Math.cos(v.desiredAzimuth);
+        v.desiredTarget.x = clamp(v.desiredTarget.x - (cos * dx + sin * dy) * scale, -460, 460);
+        v.desiredTarget.z = clamp(v.desiredTarget.z - (-sin * dx + cos * dy) * scale, -300, 300);
+      } else {
+        v.desiredAzimuth -= dx * 0.0065;
+        v.desiredPolar = clamp(v.desiredPolar - dy * 0.0055, ...POLAR_RANGE);
+      }
+    });
+    const release = (e) => {
+      this._pointers.delete(e.pointerId);
+      if (this._pointers.size < 2) this._pinch = 0;
+      if (this._drag?.id === e.pointerId) {
+        if (this._drag.moved) el.style.cursor = "";
+        this._drag = null;
+      }
+    };
+    on("pointerup", release);
+    on("pointercancel", release);
+    on("wheel", (e) => {
+      e.preventDefault();
+      this.zoomBy(e.deltaY < 0 ? 0.91 : 1.1);
+    }, { passive: false });
+  }
+
+  dispose() {
+    this._listeners.abort(); // drops every pointer listener at once
+    this.canvas.style.cursor = "";
   }
 }
