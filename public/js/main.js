@@ -415,8 +415,8 @@ async function main() {
   $("btn-boardroom").addEventListener("click", () => viewPreset("boardroom"));
   $("btn-follow").addEventListener("click", toggleFollow);
   $("btn-spin").addEventListener("click", () => setSpin(!scene?.spinning));
-  $("zoom-in").addEventListener("click", () => (mode === "3d" ? scene?.zoomBy(0.8) : map?.zoomBy(1 / 1.18)));
-  $("zoom-out").addEventListener("click", () => (mode === "3d" ? scene?.zoomBy(1.25) : map?.zoomBy(1.18)));
+  $("zoom-in").addEventListener("click", () => (mode === "3d" ? scene?.zoomBy(0.8) : map?.zoomBy(1.18)));
+  $("zoom-out").addEventListener("click", () => (mode === "3d" ? scene?.zoomBy(1.25) : map?.zoomBy(1 / 1.18)));
 
   hud.wireModal(async (payload) => {
     const res = await fetch("/api/missions", {

@@ -102,6 +102,13 @@ export class OrbitCamera {
     }
   }
 
+  /** End the turntable: the framing stays, only the turning stops. */
+  stopSpin() {
+    if (!this.spinning) return;
+    this.spinning = false;
+    if (this.preset === "orbit") this.preset = "overview";
+  }
+
   /** Distance for framing one bay (plan rectangle) from the current angle. */
   focusBay(bay) {
     const v = this.view;

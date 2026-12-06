@@ -288,6 +288,8 @@ input, textarea, select { user-select: text; -webkit-user-select: text; }
   position: absolute; top: 12px; left: 12px; right: 12px; z-index: 10;
   display: flex; flex-direction: column; gap: 6px; pointer-events: none;
 }
+/* The toolbar itself lets drags through to the scene; each widget opts back in. */
+.vp-toolbar .glass { pointer-events: auto; }
 .vp-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
 .vp-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; pointer-events: auto; }
 .glass {
@@ -585,6 +587,15 @@ input, textarea, select { user-select: text; -webkit-user-select: text; }
 }
 @media (max-width: 639px) {
   .map-mini { display: none; }
+  /* Too narrow for the brand, the view switch and the actions on one row: the
+     switch takes a row of its own instead of being covered by the actions. */
+  .topbar {
+    height: auto; grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "brand actions" "seg seg"; row-gap: 6px; padding: 8px 10px;
+  }
+  .tb-brand { grid-area: brand; }
+  .seg { grid-area: seg; justify-self: center; }
+  .tb-actions { grid-area: actions; }
 }
 @media (max-width: 767px) {
   #theme-label { display: none; }

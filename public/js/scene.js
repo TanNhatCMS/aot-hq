@@ -403,7 +403,7 @@ export class OfficeScene {
 
   setSpin(on) {
     if (on) this.rig.go("orbit");
-    else this.rig.spinning = false;
+    else this.rig.stopSpin();
   }
 
   get spinning() {
