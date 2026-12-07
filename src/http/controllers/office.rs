@@ -16,10 +16,10 @@ pub async fn index_page() -> View {
 }
 
 /// `GET /favicon.ico` — browsers request this automatically; redirect to the
-/// embedded SVG favicon instead of answering 404 (D4: one console error
+/// embedded favicon instead of answering 404 (D4: one console error
 /// on every page load).
 pub async fn favicon() -> Redirect {
-    Redirect::to("/vendor/favicon/favicon.svg")
+    Redirect::to("/vendor/favicon/favicon.ico")
 }
 
 /// `GET /api/health` — engine + simulation metrics.

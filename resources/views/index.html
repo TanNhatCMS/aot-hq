@@ -6,7 +6,10 @@
 <meta name="theme-color" content="#f8fafc">
 <title>{{ app_name }} — Autonomous Agent Headquarters</title>
 <meta name="description" content="One goal. An entire AI workforce. Watch autonomous agents plan, build and verify — live.">
+<link rel="icon" href="/vendor/favicon/favicon.ico" sizes="48x48">
 <link rel="icon" href="/vendor/favicon/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/vendor/favicon/apple-touch-icon.png">
+<link rel="manifest" href="/vendor/favicon/site.webmanifest">
 <link rel="stylesheet" href="/vendor/css/fonts.css">
 <link rel="stylesheet" href="/vendor/css/app.css">
 <script type="importmap">
@@ -40,7 +43,7 @@
 
 <div id="loading" role="status" aria-live="polite">
   <div class="load-card">
-    <div class="load-logo">AoT</div>
+    <img class="load-logo" src="/vendor/favicon/logo.svg" width="56" height="56" alt="AoT">
     <div class="load-title">Agent of Things</div>
     <div class="load-sub">Đang mở trụ sở AI…</div>
     <div class="load-bar"><div id="load-fill"></div></div>
@@ -51,7 +54,7 @@
 <div id="app" class="shell" hidden>
   <header class="topbar">
     <div class="tb-brand">
-      <span class="logo" aria-hidden="true">AoT</span>
+      <img class="logo" src="/vendor/favicon/logo.svg" width="26" height="26" alt="" aria-hidden="true">
       <span class="tb-title">Agent of Things</span>
       <span id="conn" class="pill-live" data-state="connecting"><span class="dot-ping"></span><span id="conn-text">Đang kết nối</span></span>
     </div>
