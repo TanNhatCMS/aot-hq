@@ -1,0 +1,13 @@
+{
+  "name": "AoT — Agent of Things",
+  "short_name": "AoT",
+  "start_url": "/",
+  "icons": [
+    { "src": "/vendor/favicon/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/vendor/favicon/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/vendor/favicon/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "theme_color": "#121417",
+  "background_color": "#121417",
+  "display": "standalone"
+}
