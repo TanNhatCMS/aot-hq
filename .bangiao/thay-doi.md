@@ -361,9 +361,16 @@ Thay favicon tia sét gradient cyan→violet (D4) bằng bộ nhận diện AoT 
 | `cargo test` | **17/17 pass** — không sửa test nào |
 | Live icon (fetch từ trang) | `/favicon.ico` 302 → `.ico` 200 `image/x-icon`; svg/png 200 đúng content-type; `site.webmanifest` 200 `application/manifest+json` |
 | Live header (browser) | sáng: chỉ `logo-black.svg` hiển thị; tối: chỉ `logo-white.svg`; console không lỗi |
+| `cargo build --release` (Windows) | xong trong 10m 30s, `target\release\aot-hq.exe` **25.306.112 byte** |
+| Payload icon nhúng | `public/favicon/` 42.213 byte (trước: `favicon.svg` 480 byte) |
+| Smoke binary release (port 8001) | `/up` 200; `/favicon.ico` 302 → 200 `image/x-icon` 3.834 B; 11 file icon 200 đúng content-type; logo đen/trắng đổi đúng theo giao diện; console không lỗi |
+
+Ghi chú kích thước: binary release cũ trên máy (24.600.576 byte, build 2026-12-05)
+dựng từ code cũ hơn `main` hiện tại (trước bump `serde_json` và vài commit
+frontend), nên chênh lệch ~689 KB **không** quy hết cho icon; phần icon chỉ ~42 KB.
 
 ## Chưa kiểm chứng
 
 - Màn hình tải: HTML có đủ 2 ảnh logo, nhưng chưa quan sát trực quan (overlay
   biến mất quá nhanh).
-- Chưa đo lại `cargo build --release` và kích thước binary sau khi nhúng thêm icon.
+- Chưa so kích thước binary với bản release dựng từ đúng `main` hiện tại.
