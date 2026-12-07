@@ -140,6 +140,10 @@ input, textarea, select { user-select: text; -webkit-user-select: text; }
 }
 .tb-brand { grid-column: 1; display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; }
 .logo { display: block; width: 26px; height: 26px; flex: none; }
+/* Black logo on the light theme, white logo on the dark theme (html.dark). */
+.theme-dark, .dark .theme-light { display: none; }
+.dark .theme-dark { display: inline-block; }
+.dark .logo.theme-dark { display: block; }
 .tb-title { min-width: 0; font-size: 12.5px; font-weight: 600; letter-spacing: -0.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .pill-live {
