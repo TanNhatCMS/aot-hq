@@ -326,3 +326,44 @@ ngắn G3 + G9 (và G6/G7 nếu muốn soi favicon + mobile fit).
   + commit). Identity commit: **KietNT <113796420+TanNhatCMS@users.noreply.github.com>**
   (kiểm tra `git config --local` trước khi commit). Không có remote — không tự tạo
   repo GitHub, không tự thêm remote, không push.
+
+---
+
+# LOGO & FAVICON AoT (2026-12-07)
+
+Thay favicon tia sét gradient cyan→violet (D4) bằng bộ nhận diện AoT mới
+(chip IoT + `>_` + chữ AoT có đường bus A→o→T). Nguồn bộ nhận diện:
+<https://github.com/aot-labs/.github>. PR: aot-labs/aot-hq#6.
+
+## File đổi
+
+- `README.md` + `.github/assets/aot-logo.png`: logo (bản app icon, Amber trên ô
+  Ink) ở đầu README — rõ trên cả giao diện sáng/tối của GitHub.
+- `public/favicon/`: thay `favicon.svg` (tự đổi sang Amber khi
+  `prefers-color-scheme: dark`); thêm `favicon.ico` (16/32/48),
+  `favicon-16/32/48.png`, `apple-touch-icon.png`, `icon-192/512.png`,
+  `maskable-512.png`, `site.webmanifest` (đường dẫn `/vendor/favicon/…`),
+  `logo-black.svg`, `logo-white.svg`.
+- `resources/views/index.html`: khai báo ico + svg + apple-touch-icon +
+  manifest; thanh đầu trang và màn hình tải dùng ảnh logo thay chữ "AoT".
+- `public/css/app.css`: `.logo`/`.load-logo` thành ảnh; `.theme-light` /
+  `.theme-dark` chọn logo đen ở giao diện sáng, trắng ở giao diện tối (theo
+  class `html.dark`, gắn trước first paint nên không nháy).
+- `src/http/controllers/office.rs`: `GET /favicon.ico` → 302 về
+  `/vendor/favicon/favicon.ico` (trước: về SVG).
+
+## Số liệu chạy thật
+
+| Kiểm tra | Kết quả |
+|---|---|
+| `cargo fmt --check` | sạch (FMT_OK) |
+| `cargo clippy --all-targets -- -D warnings` | 0 warning, 0 error |
+| `cargo test` | **17/17 pass** — không sửa test nào |
+| Live icon (fetch từ trang) | `/favicon.ico` 302 → `.ico` 200 `image/x-icon`; svg/png 200 đúng content-type; `site.webmanifest` 200 `application/manifest+json` |
+| Live header (browser) | sáng: chỉ `logo-black.svg` hiển thị; tối: chỉ `logo-white.svg`; console không lỗi |
+
+## Chưa kiểm chứng
+
+- Màn hình tải: HTML có đủ 2 ảnh logo, nhưng chưa quan sát trực quan (overlay
+  biến mất quá nhanh).
+- Chưa đo lại `cargo build --release` và kích thước binary sau khi nhúng thêm icon.
