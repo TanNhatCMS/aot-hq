@@ -1,3 +1,7 @@
+<p align="center">
+  <img src=".github/assets/aot-logo.png" width="128" alt="AoT logo">
+</p>
+
 # AoT — Agent of Things
 
 **Autonomous Agent Headquarters.** One goal. An entire AI workforce.
